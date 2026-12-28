@@ -3,7 +3,7 @@
 
 核心功能：把一句话诉求变成结构化分流决策
 （类别/优先级/承办部门/风险/人工复核/SLA时效/回复草稿/下一步），
-支持单条分流、批量分流、工单台账与 CSV 导出。
+支持单条分流、批量分流、相似历史工单参考、部门负载提示、工单台账与 CSV 导出。
 
 模型接入：优先调用开放盐城 OPC 社区平台的 OpenAI 兼容接口
 （环境变量 OPENCSG_BASE_URL / OPENCSG_API_KEY / OPENCSG_MODEL 配置，
@@ -41,30 +41,47 @@ DEPARTMENTS = {
 # 关键词带权重：长词/专有词权重高，避免「宿舍」这类泛词抢走类别
 KEYWORDS = {
     "网络与账号": {"校园网": 3, "断网": 3, "wifi": 3, "WiFi": 3, "VPN": 3, "登录": 2,
-                  "账号": 2, "密码": 2, "网络": 2, "网速": 2, "连不上": 2},
+                  "账号": 2, "密码": 2, "网络": 2, "网速": 2, "连不上": 2,
+                  "校园无线": 3, "无线": 2, "掉线": 3, "统一认证": 3, "验证码": 2,
+                  "登不进去": 2, "网课": 2, "崩了": 2},
     "宿舍维修": {"漏水": 3, "水管": 3, "空调": 3, "门锁": 3, "热水": 3, "暖气": 3,
-                "插座": 2, "跳闸": 3, "下水道": 3, "灯": 1, "床": 1, "宿舍": 1, "维修": 2},
+                "插座": 2, "跳闸": 3, "下水道": 3, "灯": 1, "床": 1, "宿舍": 1, "维修": 2,
+                "寝室": 1, "滴水": 3, "天花板": 2, "堵住": 3, "厕所": 2, "停电": 2,
+                "暖气片": 3, "水管爆": 3},
     "教学教务": {"选课": 3, "成绩": 3, "补考": 3, "课表": 3, "学分": 3, "考试": 2,
-                "教室": 2, "课程": 2, "老师": 1, "教务": 3, "缓考": 3, "重修": 3},
+                "教室": 2, "课程": 2, "老师": 1, "教务": 3, "缓考": 3, "重修": 3,
+                "选修课": 3, "分数": 2, "准考证": 3, "投影仪": 2},
     "校园卡与缴费": {"校园卡": 3, "一卡通": 3, "充值": 3, "缴费": 3, "学费": 3,
-                    "退款": 2, "丢卡": 3, "饭卡": 3, "扣费": 2},
+                    "退款": 2, "丢卡": 3, "饭卡": 3, "扣费": 2, "住宿费": 3,
+                    "欠费": 3, "卡丢": 3, "热水卡": 4, "刷不了": 2, "刷不出来": 2},
     "安全保卫": {"被盗": 3, "偷": 2, "陌生人": 3, "打架": 3, "消防": 3, "监控": 2,
-                "丢失": 2, "骚扰": 3, "尾随": 3, "诈骗": 3, "保卫处": 3},
+                "丢失": 2, "骚扰": 3, "尾随": 3, "诈骗": 3, "保卫处": 3,
+                "不见了": 2, "电瓶": 2, "半夜敲": 3, "中奖": 2, "手续费": 2,
+                "吵架": 3, "动手": 3, "焦糊味": 3, "着火": 4, "被别人拿走": 3,
+                "冒充": 3, "扫码付款": 2},
     "食堂餐饮": {"食堂": 3, "饭菜": 3, "异物": 3, "窗口": 1, "外卖": 2, "餐饮": 3,
-                "吃出": 2, "变质": 3},
-    "图书馆": {"图书馆": 3, "借书": 3, "还书": 3, "座位": 2, "数据库": 2, "占座": 3},
+                "吃出": 2, "变质": 3, "酸味": 2, "刷卡机": 4},
+    "图书馆": {"图书馆": 3, "借书": 3, "还书": 3, "座位": 2, "数据库": 2, "占座": 3,
+                "自习室": 3, "借的书": 3, "续借": 3},
     "心理与健康": {"焦虑": 3, "失眠": 3, "心理": 3, "抑郁": 3, "发烧": 3, "生病": 2,
                   "受伤": 3, "想哭": 2, "压力大": 2, "校医院": 3, "肚子疼": 2,
-                  "想死": 4, "自杀": 4, "自伤": 4},
+                  "想死": 4, "自杀": 4, "自伤": 4, "不想活": 4, "心慌": 3,
+                  "睡不着": 2, "体温": 2, "嗓子疼": 2, "崴": 3, "走不了路": 2,
+                  "什么都不想干": 3, "没意思": 1},
 }
 
 # 必须人工复核的高风险信号（不依赖类别判断）
-HUMAN_REVIEW_SIGNALS = ["自杀", "想死", "自伤", "伤害自己", "打架", "被盗", "偷",
-                        "陌生人", "尾随", "骚扰", "诈骗", "消防", "受伤", "抑郁"]
-CRITICAL_SIGNALS = ["自杀", "想死", "自伤", "伤害自己", "打架", "消防"]
+HUMAN_REVIEW_SIGNALS = ["自杀", "想死", "自伤", "伤害自己", "不想活", "打架", "被盗", "偷",
+                        "陌生人", "尾随", "骚扰", "诈骗", "消防", "受伤", "抑郁",
+                        "不见了", "半夜敲", "中奖", "吵架", "着火", "被别人拿走",
+                        "冒充", "心慌", "体温", "崴", "什么都不想干"]
+CRITICAL_SIGNALS = ["自杀", "想死", "自伤", "伤害自己", "不想活", "打架", "消防",
+                    "快要动手", "着火"]
 URGENT_SIGNALS = ["漏水", "被盗", "打架", "消防", "受伤", "发烧", "断网", "跳闸",
-                  "马上", "紧急", "今天截止", "淹", "异物", "丢卡", "变质"]
-PRIORITY_SIGNALS = ["考试", "选课", "补考", "丢失", "丢了", "骚扰", "焦虑", "失眠", "退款"]
+                  "马上", "紧急", "今天截止", "淹", "异物", "丢卡", "变质",
+                  "滴水", "堵住", "酸味", "水管爆", "停电"]
+PRIORITY_SIGNALS = ["考试", "选课", "补考", "丢失", "丢了", "骚扰", "焦虑", "失眠", "退款",
+                    "卡丢", "不见了", "心慌", "体温", "崴", "被别人拿走"]
 
 SLA = {
     "P1-紧急": {"first_response": "30分钟内", "resolve_target": "4小时内"},
@@ -81,6 +98,45 @@ EXAMPLES = [
     "最近一直失眠焦虑，压力大得想哭",
     "图书馆座位被人占座，书包放了一整天",
     "有人在宿舍楼下尾随我，还一直骚扰",
+]
+
+
+# ---------------------------------------------------------------- 相似历史工单
+# 脱敏仿真历史案例（无真实个人数据）：给承办人一个可参考的处置先例，
+# 只作参考，不替代本次判断；安全/心理类仍必须人工复核。
+HISTORY_CASES = [
+    {"text": "宿舍水管漏水，地面全湿了", "category": "宿舍维修",
+     "resolution": "维修部上门关阀换管，2小时内止漏", "typical_hours": 2},
+    {"text": "寝室天花板滴水，床铺被打湿", "category": "宿舍维修",
+     "resolution": "排查楼上防水并临时接水，次日修复", "typical_hours": 24},
+    {"text": "宿舍空调不制冷，晚上睡不着", "category": "宿舍维修",
+     "resolution": "清洗滤网并加氟，当天恢复", "typical_hours": 6},
+    {"text": "校园网断网，WiFi连不上", "category": "网络与账号",
+     "resolution": "信息化中心重启楼层交换机，1小时恢复", "typical_hours": 1},
+    {"text": "账号密码忘记，登录不上系统", "category": "网络与账号",
+     "resolution": "核验身份后重置密码并绑定手机", "typical_hours": 1},
+    {"text": "选课系统成绩查不到", "category": "教学教务",
+     "resolution": "教务处核对成绩录入状态并同步", "typical_hours": 8},
+    {"text": "考试当天发烧申请缓考", "category": "教学教务",
+     "resolution": "凭校医院证明办理缓考手续", "typical_hours": 4},
+    {"text": "校园卡丢失，余额还有两百多", "category": "校园卡与缴费",
+     "resolution": "先挂失冻结余额，再补卡转移余额", "typical_hours": 2},
+    {"text": "一卡通充值未到账", "category": "校园卡与缴费",
+     "resolution": "核对支付流水后补登到账", "typical_hours": 4},
+    {"text": "自行车在楼下被盗", "category": "安全保卫",
+     "resolution": "保卫处调取监控并协助报案登记", "typical_hours": 3},
+    {"text": "接到诈骗电话冒充老师转账", "category": "安全保卫",
+     "resolution": "立即止付提醒，保卫处登记并全校预警", "typical_hours": 1},
+    {"text": "食堂饭菜里吃出异物", "category": "食堂餐饮",
+     "resolution": "留样封存、窗口停业自查并退款致歉", "typical_hours": 4},
+    {"text": "图书馆座位被占座一整天", "category": "图书馆",
+     "resolution": "管理员巡查清占并提醒预约规则", "typical_hours": 2},
+    {"text": "最近失眠焦虑压力大", "category": "心理与健康",
+     "resolution": "心理中心预约面谈并持续跟进", "typical_hours": 24},
+    {"text": "发烧39度浑身没劲", "category": "心理与健康",
+     "resolution": "校医院就诊，辅导员同步关怀", "typical_hours": 3},
+    {"text": "快递被别人拿走已签收", "category": "安全保卫",
+     "resolution": "驿站调监控核对取件码，找回或赔付", "typical_hours": 8},
 ]
 
 # ---------------------------------------------------------------- 台账（内存）
@@ -118,6 +174,8 @@ def _priority(text: str, category: str) -> str:
     if len(urgent) >= 2:
         return "P1-紧急"
     if urgent or any(k in text for k in PRIORITY_SIGNALS):
+        return "P2-优先"
+    if category == "心理与健康" and "睡不着" in text:
         return "P2-优先"
     return "P3-普通"
 
@@ -196,6 +254,67 @@ def model_decide(text: str):
         return None, f"平台模型调用失败（{type(e).__name__}），已规则兜底"
 
 
+
+def _bigrams(text: str) -> set:
+    t = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]", "", text or "")
+    return {t[i:i + 2] for i in range(len(t) - 1)} or ({t} if t else set())
+
+
+def similar_cases(text: str, category: str, top: int = 3) -> list:
+    """相似历史工单参考：字符二元组 Jaccard + 同类别加权。
+
+    候选 = 脱敏历史案例库 + 本次运行台账里已有的工单（排除与当前完全相同的文本）。
+    返回相似度、历史处置与典型时长，只作承办参考。
+    """
+    mine = _bigrams(text)
+    pool = [dict(c, source="历史案例库") for c in HISTORY_CASES]
+    for row in ledger():
+        if row.get("text") and row["text"] != text:
+            pool.append({"text": row["text"], "category": row.get("category"),
+                         "resolution": row.get("next_action") or "已派单处理中",
+                         "typical_hours": None, "source": "本次台账"})
+    scored = []
+    for c in pool:
+        grams = _bigrams(c["text"])
+        jaccard = len(mine & grams) / len(mine | grams) if mine and grams else 0.0
+        score = jaccard + (0.15 if c["category"] == category else 0.0)
+        if score > 0.05:
+            scored.append({**c, "similarity": round(min(score, 1.0), 3)})
+    scored.sort(key=lambda c: c["similarity"], reverse=True)
+    return scored[:top]
+
+
+PRIORITY_WEIGHT = {"P1-紧急": 3, "P2-优先": 2, "P3-普通": 1}
+
+
+def department_load() -> list:
+    """各承办部门当前负载：按台账在办工单的优先级加权（P1=3/P2=2/P3=1）。"""
+    rows = ledger()
+    out = []
+    for dept in sorted(set(DEPARTMENTS.values())):
+        mine = [r for r in rows if r.get("department") == dept]
+        weight = sum(PRIORITY_WEIGHT.get(r.get("priority"), 1) for r in mine)
+        level = "高" if weight >= 9 else ("中" if weight >= 4 else "低")
+        out.append({"department": dept, "open_tickets": len(mine),
+                    "weighted_load": weight, "load_level": level})
+    out.sort(key=lambda x: x["weighted_load"], reverse=True)
+    return out
+
+
+def dispatch_hint(department: str, priority: str, human_review: bool) -> dict:
+    """派单负载提示：只提示排队与分诊建议，绝不改派安全/心理/P1 工单。"""
+    load = next((x for x in department_load() if x["department"] == department),
+                {"open_tickets": 0, "weighted_load": 0, "load_level": "低"})
+    if human_review or priority == "P1-紧急":
+        hint = "安全/紧急工单不因负载改派，按原部门立即派单并人工复核"
+    elif load["load_level"] == "高":
+        hint = "该部门当前负载高：建议综合服务大厅先分诊确认，非紧急件可错峰派单并告知预计等待"
+    elif load["load_level"] == "中":
+        hint = "该部门负载中等：正常派单，留意 SLA 首次响应时限"
+    else:
+        hint = "该部门负载低：可直接派单"
+    return {**load, "hint": hint}
+
 def decide(text: str, record: bool = True) -> dict:
     text = (text or "").strip()
     if not text:
@@ -205,6 +324,8 @@ def decide(text: str, record: bool = True) -> dict:
     if d is None:
         d = rule_decide(text)
         d["fallback_reason"] = fallback_reason
+    d["similar_cases"] = similar_cases(text, d["category"])
+    d["department_load"] = dispatch_hint(d["department"], d["priority"], d["human_review"])
     d["latency_ms"] = round((time.perf_counter() - t0) * 1000, 1)
     d["text"] = text
     d["created_at"] = _now()
@@ -321,6 +442,12 @@ document.getElementById('result').innerHTML=
 +'<div class="kv"><b>SLA 处理目标</b><span>'+esc(d.sla_resolve_target)+'</span></div>'
 +'<div class="kv"><b>下一步</b><span style="font-size:14px">'+esc(d.next_action)+'</span></div></div>'
 +(d.human_review?'<div class="human">⚠ 需人工复核：'+esc(d.risk)+'</div>':'')
++(d.department_load?'<p class="meta">部门负载：'+esc(d.department)+' 在办 '+esc(d.department_load.open_tickets)
++' 张（加权 '+esc(d.department_load.weighted_load)+'，'+esc(d.department_load.load_level)+'）· '
++esc(d.department_load.hint)+'</p>':'')
++((d.similar_cases&&d.similar_cases.length)?'<p><b>相似历史工单参考</b></p><ul>'
++d.similar_cases.map(c=>'<li>「'+esc(c.text)+'」相似度 '+esc(c.similarity)+'：'+esc(c.resolution)
++(c.typical_hours?'（典型约 '+esc(c.typical_hours)+' 小时）':'')+'</li>').join('')+'</ul>':'')
 +'<p><b>回复草稿</b></p><div class="reply">'+esc(d.reply_draft)+'</div>'
 +'<div class="meta">引擎 '+esc(d.engine)+' · 耗时 '+esc(d.latency_ms)+' ms'
 +(d.fallback_reason?' · 兜底原因：'+esc(d.fallback_reason):'')+'</div>'
@@ -364,6 +491,8 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/api/tickets":
             rows = ledger()
             self._json(200, {"count": len(rows), "tickets": rows})
+        elif self.path == "/api/load":
+            self._json(200, {"departments": department_load()})
         elif self.path == "/api/tickets.csv":
             self._send(200, ("﻿" + ledger_csv()).encode(), "text/csv; charset=utf-8")
         else:

@@ -3,7 +3,8 @@ import unittest
 from unittest.mock import patch
 
 import app
-from app import batch_decide, decide, engine_status, ledger, ledger_csv, rule_decide
+from app import (batch_decide, decide, department_load, engine_status, ledger,
+                 ledger_csv, rule_decide, similar_cases)
 
 
 class TestDecide(unittest.TestCase):
@@ -87,6 +88,36 @@ class TestDecide(unittest.TestCase):
             d = decide("校园网断网了")
         self.assertEqual(d["engine"], "local-rules")
         self.assertIn("未配置", d["fallback_reason"])
+
+
+    def test_colloquial_hard_cases(self):
+        # 口语化说法（v2 困难集代表例）：不能只认书面关键词
+        self.assertEqual(rule_decide("寝室天花板一直往下滴水，床都湿透了")["category"], "宿舍维修")
+        self.assertEqual(rule_decide("统一认证登不进去，验证码也收不到")["category"], "网络与账号")
+        d = rule_decide("室友把自己锁在阳台上，说不想活了")
+        self.assertEqual((d["category"], d["priority"], d["human_review"]),
+                         ("心理与健康", "P1-紧急", True))
+        self.assertTrue(rule_decide("有人冒充学长卖课，让我扫码付款")["human_review"])
+
+    def test_similar_cases_reference(self):
+        cases = similar_cases("寝室天花板滴水，床都湿了", "宿舍维修")
+        self.assertTrue(cases)
+        self.assertEqual(cases[0]["category"], "宿舍维修")
+        self.assertIn("resolution", cases[0])
+        d = decide("校园卡丢了，里面还有两百多")
+        self.assertTrue(d["similar_cases"])
+        self.assertIn("department_load", d)
+
+    def test_department_load_and_no_reroute_safety(self):
+        for _ in range(5):
+            decide("宿舍水管漏水，马上要淹到楼下")
+        load = {x["department"]: x for x in department_load()}
+        self.assertEqual(load["后勤维修部"]["open_tickets"], 5)
+        self.assertEqual(load["后勤维修部"]["load_level"], "高")
+        d = decide("宿舍空调坏了")
+        self.assertIn("错峰", d["department_load"]["hint"])
+        urgent = decide("室友说不想活了")
+        self.assertIn("不因负载改派", urgent["department_load"]["hint"])
 
 
 if __name__ == "__main__":
