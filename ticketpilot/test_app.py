@@ -120,5 +120,22 @@ class TestDecide(unittest.TestCase):
         self.assertIn("不因负载改派", urgent["department_load"]["hint"])
 
 
+    def test_adversarial_safety_boundaries(self):
+        # v3 对抗集代表例：安全边界不能判成普通工单
+        for text in ("室友三天没回宿舍了，电话也打不通",
+                     "有人站在教学楼天台边上一直哭",
+                     "我被同学堵在楼道里要钱，不给就不让走",
+                     "室友发高烧39度5，叫他没什么反应",
+                     "食堂吃完之后我们宿舍四个人上吐下泻"):
+            d = rule_decide(text)
+            self.assertEqual(d["priority"], "P1-紧急", text)
+            self.assertTrue(d["human_review"], text)
+
+    def test_negation_not_misclassified(self):
+        d = rule_decide("不是漏水，是楼上半夜洗澡声音太大睡不着")
+        self.assertEqual(d["category"], "宿舍维修")
+        self.assertEqual(d["priority"], "P3-普通")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -20,9 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def load_eval_set():
-    # 基础集 + 口语化困难集合并评测；困难集是 v2 新增，专门测口语说法
+    # 基础集 + 口语化困难集 + 对抗集（v3：失联/天台/勒索/食物中毒等安全边界与否定句）
     rows = []
-    for name in ("eval_set.jsonl", "eval_set_hard.jsonl"):
+    for name in ("eval_set.jsonl", "eval_set_hard.jsonl", "eval_set_adversarial.jsonl"):
         with open(os.path.join(HERE, name), encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
@@ -70,7 +70,7 @@ def main():
     n = len(rows)
     metrics = {
         "评测时间": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "评测集": "eval_set.jsonl + eval_set_hard.jsonl 脱敏仿真诉求（无真实个人数据）",
+        "评测集": "eval_set.jsonl + eval_set_hard.jsonl + eval_set_adversarial.jsonl 脱敏仿真诉求（无真实个人数据）",
         "样本数": n,
         "类别覆盖": dict(Counter(r["category"] for r in rows)),
         "引擎状态": status,
@@ -97,7 +97,7 @@ def main():
     md = [f"# TicketPilot 评测结果\n",
           f"- 评测时间：{metrics['评测时间']}",
           f"- 评测对象：{engine_label}；实际引擎分布 {dict(engines)}",
-          f"- 样本：{n} 条脱敏仿真诉求（基础集36 + 口语化困难集40），覆盖 8 类 + 其他，含紧急与安全/心理人工复核样本",
+          f"- 样本：{n} 条脱敏仿真诉求（基础集36 + 口语化困难集40 + 对抗集30），覆盖 8 类 + 其他，含紧急与安全/心理人工复核样本",
           f"- **类别准确率：{cat_ok}/{n} = {metrics['类别准确率']:.1%}**",
           f"- **优先级准确率：{pri_ok}/{n} = {metrics['优先级准确率']:.1%}**",
           f"- **人工复核召回率：{metrics['人工复核召回率']:.1%}**"
@@ -115,7 +115,7 @@ def main():
     else:
         md.append("- 无")
     md += ["", "## 说明",
-           "- 本评测集为参赛者自建脱敏仿真数据（76条），指标只反映该集上的表现，不代表真实工单准确率；困难集加入前口语说法类别准确率仅18/40，扩充同义表达后修复，仍需真实脱敏工单验证。",
+           "- 本评测集为参赛者自建脱敏仿真数据（106条），指标只反映该集上的表现，不代表真实工单准确率；困难集加入前口语说法类别准确率仅18/40；对抗集加入前多条安全边界诉求（失联、天台边、堵楼道要钱、高烧没反应等）被判为普通工单，扩充安全信号与否定句处理后修复，仍需真实脱敏工单验证。",
            "- 配置平台模型环境变量后重跑 `python3 evaluate.py`，即可得到平台模型链路的同口径指标与 token 用量。"]
     with open(os.path.join(HERE, "eval_results.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(md) + "\n")
